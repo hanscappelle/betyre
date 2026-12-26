@@ -64,4 +64,6 @@ timestamps.
 Observations are stored with a local collection timestamp in
 `price_observations`; product details are upserted into `products`. Initialize
 the database tables once using [`schema.sql`](schema.sql). The endpoint writes
-each batch transactionally; the dashboard itself remains read-only.
+each batch transactionally; it also removes the known favorites-button prefix
+from existing product names during the next publish. The dashboard itself
+remains read-only.

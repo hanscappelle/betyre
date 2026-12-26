@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -22,6 +23,10 @@ from tyre_sizes import SIZE_PATTERN, normalize_size
 
 BASE_URL = "https://www.bandenleader.be/"
 SIZES_CSV = PROJECT_ROOT / "common_motorcycle_tyre_sizes.csv"
+FAVORITES_LABEL_PREFIX = re.compile(
+    r"^toevoegen aan favorieten(?:\s*[-–—]\s*|\s+)",
+    re.IGNORECASE,
+)
 VOID_TAGS = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
     "meta", "param", "source", "track", "wbr",
@@ -105,10 +110,16 @@ class ListingParser(HTMLParser):
             return
 
         size = size_match.group(0).strip()
-        name_text = next(
-            (text for text in card["texts"] if not SIZE_PATTERN.search(text)),
-            "",
-        )
+        name_text = ""
+        for text in card["texts"]:
+            if SIZE_PATTERN.search(text):
+                continue
+            cleaned_text = FAVORITES_LABEL_PREFIX.sub("", text).strip()
+            if cleaned_text.casefold() == "toevoegen aan favorieten":
+                continue
+            if cleaned_text:
+                name_text = cleaned_text
+                break
         price_text = " ".join(card["price_text"])
         try:
             price = Decimal(price_text.replace(".", "").replace(",", "."))

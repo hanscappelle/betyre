@@ -7,6 +7,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import sqlite3
 import sys
 import time
@@ -18,6 +19,10 @@ from tyre_sizes import SIZE_PATTERN, normalize_size
 
 
 BASE_URL = "https://www.bandenleader.be/"
+FAVORITES_LABEL_PREFIX = re.compile(
+    r"^toevoegen aan favorieten(?:\s*[-–—]\s*|\s+)",
+    re.IGNORECASE,
+)
 VOID_TAGS = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
     "meta", "param", "source", "track", "wbr",
@@ -96,10 +101,16 @@ class ListingParser(HTMLParser):
             return
 
         size = size_match.group(0).strip()
-        name_text = next(
-            (text for text in card["texts"] if not SIZE_PATTERN.search(text)),
-            "",
-        )
+        name_text = ""
+        for text in card["texts"]:
+            if SIZE_PATTERN.search(text):
+                continue
+            cleaned_text = FAVORITES_LABEL_PREFIX.sub("", text).strip()
+            if cleaned_text.casefold() == "toevoegen aan favorieten":
+                continue
+            if cleaned_text:
+                name_text = cleaned_text
+                break
         price_text = " ".join(card["price_text"])
         try:
             price = Decimal(price_text.replace(".", "").replace(",", "."))
@@ -279,6 +290,15 @@ def save_observations(connection, observed_at, products):
                 """,
                 (observed_at, product["id"], str(product["price"])),
             )
+        for product_id, name in connection.execute(
+            "SELECT product_id, name FROM products"
+        ).fetchall():
+            cleaned_name = FAVORITES_LABEL_PREFIX.sub("", name).strip()
+            if cleaned_name and cleaned_name != name:
+                connection.execute(
+                    "UPDATE products SET name = ? WHERE product_id = ?",
+                    (cleaned_name, product_id),
+                )
 
 
 def main():

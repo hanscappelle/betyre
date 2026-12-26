@@ -196,6 +196,16 @@ try {
             ':price_eur' => $product['price'],
         ]);
     }
+    $connection->exec(
+        "UPDATE products
+         SET name = regexp_replace(
+             name,
+             '^Toevoegen aan favorieten[[:space:]]*[-–—][[:space:]]*',
+             '',
+             'i'
+         )
+         WHERE name ~* '^Toevoegen aan favorieten[[:space:]]*[-–—][[:space:]]*'"
+    );
     $connection->commit();
 } catch (Throwable $error) {
     if (isset($connection) && $connection instanceof PDO && $connection->inTransaction()) {
